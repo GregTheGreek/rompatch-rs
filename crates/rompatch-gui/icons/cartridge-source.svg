@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!--
+    Brand mark for the macOS app icon. Matches the sidebar brand block
+    visually: a full-bleed amber-gradient squircle with a centered white
+    cartridge silhouette on top.
+
+    Cartridge anatomy (in the underlying 24-unit grid):
+      - Outer shell with a beveled top-right corner
+      - Rectangular label cutout in the middle
+      - Three vertical connector-pin slits along the bottom edge
+
+    Centering math: cartridge bbox spans x∈[5,19], y∈[3,21] so its center
+    is at (12, 12). At scale 36, the scaled center is (432, 432); translate
+    by (80, 80) puts it at the canvas center (512, 512).
+
+    `fill-rule="evenodd"` turns the inner subpaths into cutouts so the
+    amber gradient shows through.
+  -->
+  <defs>
+    <linearGradient id="amberGrad" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d4a256" />
+      <stop offset="1" stop-color="#7c5e30" />
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="220" ry="220" fill="url(#amberGrad)" />
+  <g transform="translate(80 80) scale(36)" fill="#ffffff" fill-rule="evenodd">
+    <path d="M5 3 H16 L19 6 V19 A2 2 0 0 1 17 21 H7 A2 2 0 0 1 5 19 Z
+             M8 7 H16 V13 H8 Z
+             M8.7 17.5 H9.3 V21 H8.7 Z
+             M11.7 17.5 H12.3 V21 H11.7 Z
+             M14.7 17.5 H15.3 V21 H14.7 Z" />
+  </g>
+</svg>

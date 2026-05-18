@@ -204,6 +204,19 @@ pub fn library_reveal(app: AppHandle, entry_id: String, target: RevealTarget) ->
 }
 
 #[tauri::command]
+pub fn library_reveal_rom(app: AppHandle, rom_hash: String) -> GuiResult<()> {
+    let root = resolve_root(&app)?;
+    let path = library::rom_path_for(&root, &rom_hash)?;
+    if !path.exists() {
+        return Err(GuiError::Library(format!(
+            "file no longer exists: {}",
+            path.display()
+        )));
+    }
+    library::reveal_in_finder(&path)
+}
+
+#[tauri::command]
 pub fn library_delete_entry(app: AppHandle, entry_id: String) -> GuiResult<()> {
     let root = resolve_root(&app)?;
     library::delete_entry(&root, &entry_id)

@@ -24,6 +24,7 @@ pub fn run() {
             commands::library_verify,
             commands::library_reapply,
             commands::library_reveal,
+            commands::library_reveal_rom,
             commands::library_delete_entry,
             commands::library_delete_rom,
             commands::library_export,

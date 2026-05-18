@@ -132,6 +132,10 @@ export async function libraryReveal(
   return invoke<void>('library_reveal', { entryId, target });
 }
 
+export async function libraryRevealRom(romHash: string): Promise<void> {
+  return invoke<void>('library_reveal_rom', { romHash });
+}
+
 export async function libraryDeleteEntry(entryId: string): Promise<void> {
   return invoke<void>('library_delete_entry', { entryId });
 }

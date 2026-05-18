@@ -11,27 +11,40 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
   loading?: boolean;
+  full?: boolean;
 }
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    'bg-accent text-white hover:bg-accent-hover active:bg-accent-active disabled:bg-accent/40 disabled:text-white/60 shadow-soft',
+    'bg-accent text-accent-ink shadow-primary hover:brightness-105 active:brightness-95 disabled:brightness-100',
   secondary:
-    'bg-bg-raised text-fg border border-bg-border hover:bg-bg-input hover:border-fg-subtle/40 disabled:opacity-50',
+    'bg-panel-hi text-text border border-line hover:bg-panel',
   ghost:
-    'bg-transparent text-fg-muted hover:bg-bg-raised hover:text-fg disabled:opacity-50',
+    'bg-transparent text-text-dim hover:bg-panel-hi hover:text-text',
   danger:
-    'bg-danger/15 text-danger border border-danger/30 hover:bg-danger/25 disabled:opacity-50',
+    'bg-transparent text-danger border border-line hover:bg-danger/10',
 };
 
+// Heights / paddings / type-scale from the design's Button atom.
 const SIZES: Record<Size, string> = {
-  sm: 'h-7 px-2.5 text-xs gap-1.5 rounded-md',
-  md: 'h-9 px-3.5 text-sm gap-2 rounded-lg',
-  lg: 'h-11 px-5 text-sm gap-2 rounded-lg font-medium',
+  sm: 'h-[30px] px-3 text-[12.5px] gap-1.5',
+  md: 'h-[38px] px-4 text-[13.5px] gap-2',
+  lg: 'h-[48px] px-[22px] text-[15px] gap-2.5',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', leftIcon, rightIcon, loading, disabled, className, children, ...rest },
+  {
+    variant = 'secondary',
+    size = 'md',
+    leftIcon,
+    rightIcon,
+    loading,
+    disabled,
+    full,
+    className,
+    children,
+    ...rest
+  },
   ref,
 ) {
   return (
@@ -39,10 +52,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center font-medium select-none',
-        'transition-colors duration-100 outline-none',
-        'focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-1 focus-visible:ring-offset-bg',
-        'disabled:cursor-not-allowed',
+        'inline-flex items-center font-ui font-medium select-none whitespace-nowrap',
+        'rounded-full tracking-[-0.1px]',
+        'transition-[transform,background-color,color,opacity,filter] duration-150',
+        'active:translate-y-[0.5px] outline-none',
+        'focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-1 focus-visible:ring-offset-bg',
+        'disabled:cursor-not-allowed disabled:opacity-40',
+        full ? 'justify-center w-full' : 'justify-start',
         VARIANTS[variant],
         SIZES[size],
         className,
