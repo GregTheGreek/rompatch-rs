@@ -2,6 +2,78 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Design tokens.
+   Surface, text, and accent values are stored as raw `L C H` triples so
+   Tailwind's `<alpha-value>` substitution can compose them into
+   `oklch(L C H / α)` at utility build time. `--line` and `--accent-glow`
+   are stored as full color literals because the design bakes alpha into
+   both. */
+
+:root {
+  /* Light theme — warm parchment-cream, default. */
+  --bg:         0.985 0.005 80;
+  --panel:      0.965 0.006 80;
+  --panel-hi:   0.945 0.008 80;
+  --sidebar:    0.955 0.008 75;
+  --text:       0.20 0.008 60;
+  --text-dim:   0.40 0.008 60;
+  --text-faint: 0.58 0.008 60;
+  --page-bg:    0.92 0.01 75;
+  --line:       oklch(0.30 0.01 60 / 0.14);
+
+  --good:       0.62 0.12 155;
+  --good-glow:  oklch(0.62 0.12 155 / 0.35);
+
+  --window-shadow: 0 0 0 1px oklch(0.30 0.01 60 / 0.12),
+                   0 30px 80px -20px oklch(0.30 0.01 60 / 0.25);
+
+  --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --font-ui:      'Geist', -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
+  --font-mono:    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root[data-theme='dark'] {
+  --bg:         0.16 0.008 60;
+  --panel:      0.20 0.010 60;
+  --panel-hi:   0.235 0.012 60;
+  --sidebar:    0.14 0.008 60;
+  --text:       0.95 0.005 80;
+  --text-dim:   0.72 0.008 70;
+  --text-faint: 0.55 0.008 70;
+  --page-bg:    0.10 0.005 60;
+  --line:       oklch(0.30 0.01 60 / 0.65);
+
+  --window-shadow: 0 0 0 1px oklch(0.30 0.01 60 / 0.6),
+                   0 30px 80px -20px rgba(0, 0, 0, 0.5);
+}
+
+/* Accent palette — selected via `[data-accent="..."]` on <html>.
+   Each accent drives three vars: `--accent`, `--accent-ink`, `--accent-glow`. */
+
+:root[data-accent='amber'] {
+  --accent:      0.76 0.13 75;
+  --accent-ink:  0.20 0.04 75;
+  --accent-glow: oklch(0.76 0.13 75 / 0.35);
+}
+
+:root[data-accent='sage'] {
+  --accent:      0.73 0.07 155;
+  --accent-ink:  0.18 0.03 155;
+  --accent-glow: oklch(0.73 0.07 155 / 0.35);
+}
+
+:root[data-accent='coral'] {
+  --accent:      0.72 0.14 35;
+  --accent-ink:  0.18 0.04 35;
+  --accent-glow: oklch(0.72 0.14 35 / 0.35);
+}
+
+:root[data-accent='indigo'] {
+  --accent:      0.72 0.10 285;
+  --accent-ink:  0.18 0.04 285;
+  --accent-glow: oklch(0.72 0.10 285 / 0.35);
+}
+
 @layer base {
   html,
   body,
@@ -10,6 +82,7 @@
   }
 
   body {
+    font-family: var(--font-ui);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     -webkit-font-smoothing: antialiased;
     user-select: none;
@@ -22,6 +95,10 @@
     user-select: text;
   }
 
+  ::selection {
+    background: oklch(var(--accent) / 0.35);
+  }
+
   /* Sleek native-feeling scrollbars. */
   ::-webkit-scrollbar {
     width: 10px;
@@ -31,10 +108,16 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.08);
+    background: oklch(var(--text) / 0.12);
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.16);
+    background: oklch(var(--text) / 0.22);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }

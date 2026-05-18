@@ -21,5 +21,6 @@
     "exactOptionalPropertyTypes": false
   },
   "include": ["src"],
+  "exclude": ["src/**/*.legacy.tsx"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

@@ -1,11 +1,35 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark" data-accent="amber">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Rom Library</title>
+    <script>
+      // Resolve theme + accent before React mounts so the first paint
+      // matches the user's preference. Keep this in sync with
+      // src/lib/theme.ts (same storage keys + resolver rules).
+      (function () {
+        try {
+          var t = localStorage.getItem('rom.theme');
+          var resolved =
+            t === 'light' || t === 'dark'
+              ? t
+              : window.matchMedia &&
+                window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.setAttribute('data-theme', resolved);
+          var a = localStorage.getItem('rom.accent');
+          if (a === 'amber' || a === 'sage' || a === 'coral' || a === 'indigo') {
+            document.documentElement.setAttribute('data-accent', a);
+          }
+        } catch (_) {
+          /* localStorage may be disabled; keep the SSR defaults. */
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-bg text-fg antialiased">
+  <body class="bg-bg text-text antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -8,7 +8,13 @@ interface SwitchProps {
   'aria-label'?: string;
 }
 
-export function Switch({ checked, onCheckedChange, disabled, id, ...rest }: SwitchProps) {
+export function Switch({
+  checked,
+  onCheckedChange,
+  disabled,
+  id,
+  ...rest
+}: SwitchProps) {
   return (
     <button
       type="button"
@@ -19,10 +25,10 @@ export function Switch({ checked, onCheckedChange, disabled, id, ...rest }: Swit
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full',
-        'transition-colors outline-none',
-        'focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-1 focus-visible:ring-offset-bg',
+        'transition-colors duration-[180ms] outline-none',
+        'focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-1 focus-visible:ring-offset-bg',
         'disabled:cursor-not-allowed disabled:opacity-50',
-        checked ? 'bg-accent' : 'bg-bg-border',
+        checked ? 'bg-accent' : 'bg-panel-hi border border-line',
       )}
       {...rest}
     >

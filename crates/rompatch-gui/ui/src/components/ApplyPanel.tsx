@@ -16,6 +16,8 @@ import {
   SaveIcon,
   SettingsIcon,
 } from '../lib/icons';
+import { useLibrary } from '../lib/library';
+import { readPatchingPrefs } from '../lib/prefs';
 import {
   applyPatch,
   defaultOutputPath,
@@ -68,6 +70,7 @@ function deriveOutputName(romName: string): string {
 
 export function ApplyPanel() {
   const { toast } = useToast();
+  const { refresh: refreshLibrary } = useLibrary();
 
   const [romPath, setRomPath] = useState<string | null>(null);
   const [romDisplayName, setRomDisplayName] = useState<string | null>(null);
@@ -78,8 +81,14 @@ export function ApplyPanel() {
   const [detectedHeader, setDetectedHeader] = useState<HeaderKind | null>(null);
   const [formatOverride, setFormatOverride] = useState<FormatKind | null>(null);
 
-  const [stripHeader, setStripHeader] = useState(false);
-  const [fixChecksum, setFixChecksum] = useState(false);
+  // Seed from saved Preferences so opening the patcher honors the user's
+  // Patching defaults. The advanced section still allows per-apply override.
+  const [stripHeader, setStripHeader] = useState(
+    () => readPatchingPrefs().stripHeader,
+  );
+  const [fixChecksum, setFixChecksum] = useState(
+    () => readPatchingPrefs().fixChecksum,
+  );
 
   const [showVerify, setShowVerify] = useState(false);
   const [verifyInputAlgo, setVerifyInputAlgo] = useState<HashAlgo>('Sha1');
@@ -230,6 +239,7 @@ export function ApplyPanel() {
           fixed_checksum: report.fixed_checksum,
           apply_options: options,
         });
+        await refreshLibrary();
       } catch (libErr) {
         toast({
           title: 'Library import skipped',
@@ -398,22 +408,37 @@ export function ApplyPanel() {
         />
       </div>
 
-      <div className="flex items-center gap-2 px-1 text-xs text-fg-muted min-h-[1.5rem]">
+      <div className="px-1 min-h-[1.5rem]">
         {outPath ? (
-          <>
-            <SaveIcon size={12} className="shrink-0 text-fg-subtle" />
-            <span className="text-fg-subtle shrink-0">Save to</span>
-            <EditableFilename
-              filename={basename(outPath)}
-              fullPath={outPath}
-              onCommit={handleRename}
-            />
+          <div
+            className={cn(
+              'flex items-center gap-3 px-3.5 py-2.5 rounded-xl',
+              'border border-line bg-panel',
+            )}
+          >
+            <SaveIcon size={14} className="shrink-0 text-text-faint" />
+            <div className="flex-1 min-w-0">
+              <div className="font-mono text-[9.5px] uppercase tracking-[1.5px] text-text-faint font-semibold">
+                Save to
+              </div>
+              <EditableFilename
+                filename={basename(outPath)}
+                fullPath={outPath}
+                onCommit={handleRename}
+              />
+              <div
+                className="font-mono text-[10.5px] text-text-faint truncate"
+                title={dirname(outPath)}
+              >
+                {dirname(outPath) || '—'}
+              </div>
+            </div>
             <button
               type="button"
               onClick={handleChangeLocation}
               className={cn(
-                'ml-auto inline-flex items-center gap-1.5 h-6 px-2 rounded-md shrink-0',
-                'text-fg-subtle hover:text-fg hover:bg-bg-input/60 transition-colors',
+                'inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md shrink-0',
+                'font-ui text-[12px] text-text-dim hover:text-text hover:bg-panel-hi transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
               )}
               title={dirname(outPath)}
@@ -421,9 +446,11 @@ export function ApplyPanel() {
               <FolderIcon size={12} />
               <span>Change folder</span>
             </button>
-          </>
+          </div>
         ) : (
-          <span className="text-fg-subtle mx-auto">Pick a ROM to start.</span>
+          <div className="text-fg-subtle mx-auto text-center text-xs py-1">
+            Pick a ROM to start.
+          </div>
         )}
       </div>
 
@@ -521,8 +548,8 @@ function EditableFilename({ filename, fullPath, onCommit }: EditableFilenameProp
         }}
         spellCheck={false}
         className={cn(
-          'min-w-0 flex-1 bg-transparent font-mono text-[12px] text-fg outline-none',
-          'border-b border-accent/60 focus:border-accent px-0.5',
+          'block w-full bg-transparent font-mono text-[13px] text-text outline-none',
+          'border-b border-accent/60 focus:border-accent px-0',
         )}
       />
     );
@@ -531,10 +558,10 @@ function EditableFilename({ filename, fullPath, onCommit }: EditableFilenameProp
   return (
     <button
       type="button"
-      onClick={() => setEditing(true)}
-      title={fullPath}
+      onDoubleClick={() => setEditing(true)}
+      title={`${fullPath}\nDouble-click to rename`}
       className={cn(
-        'min-w-0 flex-1 text-left font-mono text-[12px] text-fg truncate',
+        'block w-full text-left font-mono text-[13px] text-text truncate',
         'hover:text-accent transition-colors',
         'focus-visible:outline-none focus-visible:text-accent',
       )}
