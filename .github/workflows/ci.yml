@@ -92,6 +92,22 @@ jobs:
         run: |
           cargo check -p rompatch-gui --release
           cargo clippy -p rompatch-gui --all-targets -- -D warnings
+      # Guard against a release whose binary version (Cargo.toml) doesn't
+      # match the git tag. The updater manifest below derives its version
+      # from $GITHUB_REF_NAME while the installed app reports its version
+      # from Cargo.toml - if they disagree, every client gets stuck in an
+      # update loop because the "new" binary still reports the old version.
+      - name: verify tag matches Cargo.toml workspace version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          CARGO_VERSION=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name=="rompatch-gui") | .version')
+          if [ "$TAG_VERSION" != "$CARGO_VERSION" ]; then
+            echo "::error::tag $GITHUB_REF_NAME (version $TAG_VERSION) does not match Cargo.toml ($CARGO_VERSION)"
+            exit 1
+          fi
       # On tag pushes, produce a universal-apple-darwin .dmg.
       # `cargo-binstall` pulls prebuilt tauri-cli binaries instead of
       # building from source (~3-5 min saved per tagged release).
