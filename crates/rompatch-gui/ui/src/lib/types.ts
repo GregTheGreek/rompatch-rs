@@ -34,6 +34,9 @@ export interface ApplyOptions {
   verify_input: HashSpec | null;
   verify_output: HashSpec | null;
   format_override: FormatKind | null;
+  /** Downgrade hash mismatches to warnings. Set only after the user
+   * explicitly confirms patching a non-matching ROM. */
+  ignore_hash_mismatch: boolean;
 }
 
 export interface PatchInfo {
@@ -56,11 +59,16 @@ export interface ApplyReport {
   out_size: number;
   stripped_header: HeaderKind | null;
   fixed_checksum: ChecksumFamily | null;
+  /** Hash mismatches bypassed via `ignore_hash_mismatch`. */
+  hash_warnings: string[];
 }
 
 export interface IpcError {
   kind: 'io' | 'apply' | 'patch' | 'json' | 'library' | 'tauri';
   message: string;
+  /** True when the failure is a hash mismatch the user may override by
+   * retrying with `ignore_hash_mismatch`. */
+  hash_mismatch: boolean;
 }
 
 // ---------- library ----------

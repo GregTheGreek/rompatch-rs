@@ -51,6 +51,8 @@ APPLY OPTIONS:
                                       checksum after patching
         --verify-input  <ALGO:HEX>    Check input ROM hash before patching
         --verify-output <ALGO:HEX>    Check output ROM hash after patching
+        --force                       Apply even when hash checks fail;
+                                      mismatches are printed as warnings
 
 HASH ALGORITHMS:
     crc32, md5, sha1, adler32

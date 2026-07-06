@@ -14,6 +14,7 @@ pub enum Command {
         verify_input: Option<String>,
         verify_output: Option<String>,
         format_override: Option<String>,
+        force: bool,
     },
     Detect {
         patch: PathBuf,
@@ -81,11 +82,13 @@ fn parse_apply(mut p: lexopt::Parser) -> Result<Command, CliError> {
     let mut verify_input: Option<String> = None;
     let mut verify_output: Option<String> = None;
     let mut format_override: Option<String> = None;
+    let mut force = false;
     while let Some(arg) = p.next()? {
         match arg {
             Short('o') | Long("output") => out = Some(PathBuf::from(p.value()?)),
             Long("strip-header") => strip_header = true,
             Long("fix-checksum") => fix_checksum = true,
+            Long("force") => force = true,
             Long("verify-input") => {
                 verify_input = Some(
                     p.value()?
@@ -122,6 +125,7 @@ fn parse_apply(mut p: lexopt::Parser) -> Result<Command, CliError> {
         verify_input,
         verify_output,
         format_override,
+        force,
     })
 }
 

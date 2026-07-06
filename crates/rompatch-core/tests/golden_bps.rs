@@ -1,4 +1,4 @@
-use rompatch_core::{format::bps, hash};
+use rompatch_core::{format::bps, hash, FormatKind, PatchError};
 
 fn write_vlv(out: &mut Vec<u8>, mut value: u64) {
     loop {
@@ -82,6 +82,32 @@ fn applies_pure_target_read_replaces_all() {
         &[Action::TargetRead { bytes: dst.clone() }],
     );
     assert_eq!(bps::apply(&patch, &src).unwrap(), dst);
+}
+
+#[test]
+fn lenient_applies_despite_source_crc_mismatch() {
+    // Pure TargetRead output is independent of the source bytes, so a wrong
+    // (same-size) ROM produces the intended target. Strict apply still fails
+    // on the source CRC; lenient apply succeeds and warns only about it.
+    let src = vec![0u8; 8];
+    let dst: Vec<u8> = (1u8..=8).collect();
+    let patch = build_bps(
+        &src,
+        &dst,
+        b"",
+        &[Action::TargetRead { bytes: dst.clone() }],
+    );
+    let wrong = vec![0xFFu8; 8];
+
+    assert!(matches!(
+        bps::apply(&patch, &wrong).unwrap_err(),
+        PatchError::InputHashMismatch { .. }
+    ));
+
+    let (output, warnings) = FormatKind::Bps.apply_lenient(&patch, &wrong).unwrap();
+    assert_eq!(output, dst);
+    assert_eq!(warnings.len(), 1);
+    assert!(matches!(warnings[0], PatchError::InputHashMismatch { .. }));
 }
 
 #[test]

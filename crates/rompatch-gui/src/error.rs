@@ -24,6 +24,10 @@ pub enum GuiError {
 struct IpcError {
     kind: &'static str,
     message: String,
+    /// True when the failure is a hash/checksum mismatch the user may
+    /// deliberately override by retrying with
+    /// `ApplyOptions::ignore_hash_mismatch`.
+    hash_mismatch: bool,
 }
 
 impl serde::Serialize for GuiError {
@@ -39,9 +43,15 @@ impl serde::Serialize for GuiError {
             GuiError::Library(_) => "library",
             GuiError::Tauri(_) => "tauri",
         };
+        let hash_mismatch = match self {
+            GuiError::Apply(e) => e.is_hash_mismatch(),
+            GuiError::Patch(e) => e.is_hash_mismatch(),
+            _ => false,
+        };
         IpcError {
             kind,
             message: self.to_string(),
+            hash_mismatch,
         }
         .serialize(serializer)
     }

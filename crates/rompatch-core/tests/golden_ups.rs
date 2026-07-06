@@ -1,4 +1,4 @@
-use rompatch_core::{format::ups, hash};
+use rompatch_core::{format::ups, hash, FormatKind, PatchError};
 
 fn write_vlv(out: &mut Vec<u8>, mut value: u64) {
     loop {
@@ -72,6 +72,40 @@ fn applies_multibyte_xor_run() {
 
     let patch = build_ups(8, 8, &body, &src, &dst);
     assert_eq!(ups::apply(&patch, &src).unwrap(), dst);
+}
+
+#[test]
+fn lenient_applies_despite_crc_mismatches() {
+    // Patch built for `src`, applied to a different same-size ROM. Strict
+    // apply fails on the input CRC; lenient apply XORs through and reports
+    // both input and output CRC mismatches as warnings.
+    let src = vec![0u8; 8];
+    let mut dst = vec![0u8; 8];
+    dst[4] = 0xAA;
+
+    let mut body = Vec::new();
+    write_vlv(&mut body, 4);
+    body.push(0xAA);
+    body.push(0x00);
+
+    let patch = build_ups(8, 8, &body, &src, &dst);
+    let wrong = vec![0x55u8; 8];
+
+    assert!(matches!(
+        ups::apply(&patch, &wrong).unwrap_err(),
+        PatchError::InputHashMismatch { .. }
+    ));
+
+    let (output, warnings) = FormatKind::Ups.apply_lenient(&patch, &wrong).unwrap();
+    let mut expected = wrong.clone();
+    expected[4] = 0x55 ^ 0xAA;
+    assert_eq!(output, expected);
+    assert!(warnings
+        .iter()
+        .any(|w| matches!(w, PatchError::InputHashMismatch { .. })));
+    assert!(warnings
+        .iter()
+        .any(|w| matches!(w, PatchError::OutputHashMismatch { .. })));
 }
 
 #[test]

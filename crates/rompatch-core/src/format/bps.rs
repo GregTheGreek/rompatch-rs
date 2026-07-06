@@ -1,5 +1,6 @@
 use crate::bin_file::BinReader;
 use crate::error::{PatchError, Result};
+use crate::format::HashChecks;
 use crate::hash;
 use crate::MAX_PATCH_OUTPUT_SIZE;
 
@@ -11,8 +12,12 @@ const ACTION_TARGET_READ: u64 = 1;
 const ACTION_SOURCE_COPY: u64 = 2;
 const ACTION_TARGET_COPY: u64 = 3;
 
-#[allow(clippy::too_many_lines)]
 pub fn apply(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
+    apply_with(patch, rom, &mut HashChecks::strict())
+}
+
+#[allow(clippy::too_many_lines)]
+pub(crate) fn apply_with(patch: &[u8], rom: &[u8], checks: &mut HashChecks) -> Result<Vec<u8>> {
     if patch.len() < MAGIC.len() + FOOTER_LEN {
         return Err(PatchError::Truncated);
     }
@@ -193,26 +198,26 @@ pub fn apply(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
 
     let source_crc_actual = hash::crc32(rom);
     if source_crc_actual != source_crc_expected {
-        return Err(PatchError::InputHashMismatch {
+        checks.record(PatchError::InputHashMismatch {
             expected: source_crc_expected,
             actual: source_crc_actual,
-        });
+        })?;
     }
 
     let target_crc_actual = hash::crc32(&output);
     if target_crc_actual != target_crc_expected {
-        return Err(PatchError::OutputHashMismatch {
+        checks.record(PatchError::OutputHashMismatch {
             expected: target_crc_expected,
             actual: target_crc_actual,
-        });
+        })?;
     }
 
     let patch_crc_actual = hash::crc32(&patch[..patch.len() - 4]);
     if patch_crc_actual != patch_crc_expected {
-        return Err(PatchError::PatchHashMismatch {
+        checks.record(PatchError::PatchHashMismatch {
             expected: patch_crc_expected,
             actual: patch_crc_actual,
-        });
+        })?;
     }
 
     Ok(output)

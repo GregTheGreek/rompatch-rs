@@ -4,12 +4,14 @@ import { AdvancedSection } from './AdvancedSection';
 import { ApplyTile } from './ApplyTile';
 import type { ApplyState } from './ApplyTile';
 import { Badge } from './Badge';
+import { ConfirmDialog } from './ConfirmDialog';
 import { DropTile } from './DropTile';
 import { RomSourceMenu } from './RomSourceMenu';
 import { useToast } from './Toast';
 import { cn } from '../lib/cn';
-import { formatIpcError } from '../lib/errors';
+import { formatIpcError, isHashMismatchError } from '../lib/errors';
 import {
+  AlertIcon,
   FolderIcon,
   PackageIcon,
   PlusCircleIcon,
@@ -100,6 +102,13 @@ export function ApplyPanel() {
   const [lastReport, setLastReport] = useState<ApplyReport | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+
+  // A hash mismatch pauses the apply for explicit user confirmation; the
+  // failed options are kept so "Apply anyway" can retry with the override.
+  const [overridePrompt, setOverridePrompt] = useState<{
+    options: ApplyOptions;
+    message: string;
+  } | null>(null);
 
   // Success state auto-reverts to ready after a few seconds.
   const successTimer = useRef<number | null>(null);
@@ -192,37 +201,28 @@ export function ApplyPanel() {
     return { algo, expected_hex: trimmed };
   }
 
-  async function handleApply() {
-    // From success or error, a click clears the state and re-arms.
-    if (applyState === 'success' || applyState === 'error') {
-      if (successTimer.current !== null) {
-        window.clearTimeout(successTimer.current);
-        successTimer.current = null;
-      }
-      setLastReport(null);
-      setLastError(null);
-      return;
-    }
-    if (applyState !== 'ready' || !romPath || !patchPath || !outPath) return;
+  async function runApply(options: ApplyOptions) {
+    if (!romPath || !patchPath || !outPath) return;
 
     setRunning(true);
     setLastReport(null);
     setLastError(null);
-    const options: ApplyOptions = {
-      strip_header: stripHeader,
-      fix_checksum: fixChecksum,
-      verify_input: showVerify ? buildSpec(verifyInputAlgo, verifyInputHex) : null,
-      verify_output: showVerify ? buildSpec(verifyOutputAlgo, verifyOutputHex) : null,
-      format_override: formatOverride,
-    };
     try {
       const report = await applyPatch(romPath, patchPath, outPath, options);
       setLastReport(report);
-      toast({
-        title: 'Patch applied',
-        description: `${FORMAT_DISPLAY[report.format]} — wrote ${report.out_size.toLocaleString()} bytes`,
-        variant: 'success',
-      });
+      if (report.hash_warnings.length > 0) {
+        toast({
+          title: 'Patch applied despite hash mismatch',
+          description: report.hash_warnings.join('; '),
+          variant: 'warning',
+        });
+      } else {
+        toast({
+          title: 'Patch applied',
+          description: `${FORMAT_DISPLAY[report.format]} — wrote ${report.out_size.toLocaleString()} bytes`,
+          variant: 'success',
+        });
+      }
       if (successTimer.current !== null) window.clearTimeout(successTimer.current);
       successTimer.current = window.setTimeout(() => {
         setLastReport(null);
@@ -248,6 +248,12 @@ export function ApplyPanel() {
         });
       }
     } catch (err) {
+      // A hash mismatch is overridable: ask for explicit confirmation
+      // instead of failing, unless this run was already an override.
+      if (!options.ignore_hash_mismatch && isHashMismatchError(err)) {
+        setOverridePrompt({ options, message: formatIpcError(err) });
+        return;
+      }
       const message = formatIpcError(err);
       setLastError(message);
       toast({
@@ -258,6 +264,29 @@ export function ApplyPanel() {
     } finally {
       setRunning(false);
     }
+  }
+
+  async function handleApply() {
+    // From success or error, a click clears the state and re-arms.
+    if (applyState === 'success' || applyState === 'error') {
+      if (successTimer.current !== null) {
+        window.clearTimeout(successTimer.current);
+        successTimer.current = null;
+      }
+      setLastReport(null);
+      setLastError(null);
+      return;
+    }
+    if (applyState !== 'ready' || !romPath || !patchPath || !outPath) return;
+
+    await runApply({
+      strip_header: stripHeader,
+      fix_checksum: fixChecksum,
+      verify_input: showVerify ? buildSpec(verifyInputAlgo, verifyInputHex) : null,
+      verify_output: showVerify ? buildSpec(verifyOutputAlgo, verifyOutputHex) : null,
+      format_override: formatOverride,
+      ignore_hash_mismatch: false,
+    });
   }
 
   // ROM came from a file picker or drag-drop: real on-disk path, no library
@@ -494,6 +523,28 @@ export function ApplyPanel() {
           onVerifyOutputHexChange={setVerifyOutputHex}
         />
       </aside>
+
+      <ConfirmDialog
+        open={overridePrompt !== null}
+        title="Hash check failed"
+        body={
+          overridePrompt
+            ? `${overridePrompt.message}. This ROM is not the one the patch was made for; patching it anyway may produce a broken game.`
+            : ''
+        }
+        confirmLabel="Apply anyway"
+        icon={<AlertIcon size={18} />}
+        confirmIcon={<AlertIcon size={14} />}
+        busyLabel="Applying…"
+        onConfirm={() => {
+          const pending = overridePrompt;
+          setOverridePrompt(null);
+          if (pending) {
+            void runApply({ ...pending.options, ignore_hash_mismatch: true });
+          }
+        }}
+        onCancel={() => setOverridePrompt(null)}
+      />
     </div>
   );
 }

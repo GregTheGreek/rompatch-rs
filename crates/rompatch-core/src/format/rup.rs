@@ -19,6 +19,7 @@
 
 use crate::bin_file::BinReader;
 use crate::error::{PatchError, Result};
+use crate::format::HashChecks;
 use crate::hash;
 use crate::MAX_PATCH_OUTPUT_SIZE;
 
@@ -32,6 +33,10 @@ const CMD_XOR_RECORD: u8 = 0x02;
 const MD5_LEN: usize = 16;
 
 pub fn apply(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
+    apply_with(patch, rom, &mut HashChecks::strict())
+}
+
+pub(crate) fn apply_with(patch: &[u8], rom: &[u8], checks: &mut HashChecks) -> Result<Vec<u8>> {
     if patch.len() < HEADER_LEN {
         return Err(PatchError::Truncated);
     }
@@ -43,9 +48,27 @@ pub fn apply(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
 
     let rom_md5 = hash::md5(rom);
 
+    // In lenient mode remember the first file scope so a ROM matching no
+    // scope's source MD5 can still be patched against it (with a warning).
+    let mut first_scope: Option<(FileHeader, usize)> = None;
+
     loop {
-        let cmd = r.read_u8()?;
+        // A patch may simply end after its last file scope instead of
+        // writing a top-level END, so EOF also means "no more scopes".
+        let cmd = if r.pos() >= patch.len() {
+            CMD_END
+        } else {
+            r.read_u8()?
+        };
         if cmd == CMD_END {
+            if let Some((file, records_pos)) = first_scope {
+                checks.record(PatchError::InputMd5Mismatch {
+                    expected: file.source_md5,
+                    actual: rom_md5,
+                })?;
+                r.seek(records_pos)?;
+                return apply_file(&mut r, &file, rom, checks);
+            }
             return Err(PatchError::NoMatchingFile);
         }
         if cmd != CMD_OPEN_FILE {
@@ -54,7 +77,10 @@ pub fn apply(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
         let file = read_file_header(&mut r)?;
 
         if file.source_md5 == rom_md5 {
-            return apply_file(&mut r, &file, rom);
+            return apply_file(&mut r, &file, rom, checks);
+        }
+        if !checks.enforcing() && first_scope.is_none() {
+            first_scope = Some((file, r.pos()));
         }
         // Skip this file's records (cmd=0x02 ... 0x00).
         loop {
@@ -128,7 +154,12 @@ fn read_file_header(r: &mut BinReader<'_>) -> Result<FileHeader> {
     })
 }
 
-fn apply_file(r: &mut BinReader<'_>, file: &FileHeader, rom: &[u8]) -> Result<Vec<u8>> {
+fn apply_file(
+    r: &mut BinReader<'_>,
+    file: &FileHeader,
+    rom: &[u8],
+    checks: &mut HashChecks,
+) -> Result<Vec<u8>> {
     let target_size =
         usize::try_from(file.target_size).map_err(|_| PatchError::OffsetOutOfRange {
             offset: file.target_size,
@@ -215,10 +246,10 @@ fn apply_file(r: &mut BinReader<'_>, file: &FileHeader, rom: &[u8]) -> Result<Ve
 
     let actual = hash::md5(&output);
     if actual != file.target_md5 {
-        return Err(PatchError::OutputMd5Mismatch {
+        checks.record(PatchError::OutputMd5Mismatch {
             expected: file.target_md5,
             actual,
-        });
+        })?;
     }
 
     Ok(output)

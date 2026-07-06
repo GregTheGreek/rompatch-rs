@@ -41,6 +41,26 @@ pub enum PatchError {
     UnsupportedFeature(&'static str),
 }
 
+impl PatchError {
+    /// True for errors that report a hash/checksum mismatch (embedded CRC32
+    /// or MD5 checks, including RUP's MD5-keyed file lookup). These are the
+    /// checks a caller may deliberately downgrade to warnings via
+    /// [`crate::apply::ApplyOptions::ignore_hash_mismatch`]; structural
+    /// errors (sizes, offsets, encoding) are not.
+    #[must_use]
+    pub fn is_hash_mismatch(&self) -> bool {
+        matches!(
+            self,
+            Self::InputHashMismatch { .. }
+                | Self::OutputHashMismatch { .. }
+                | Self::PatchHashMismatch { .. }
+                | Self::InputMd5Mismatch { .. }
+                | Self::OutputMd5Mismatch { .. }
+                | Self::NoMatchingFile
+        )
+    }
+}
+
 fn fmt_md5(bytes: &[u8; 16]) -> String {
     use core::fmt::Write;
     let mut s = String::with_capacity(32);
