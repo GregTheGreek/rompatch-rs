@@ -7,8 +7,14 @@
       "component": "rompatch",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        "crates/rompatch-gui/Cargo.toml",
-        "crates/rompatch/Cargo.toml",
+        {
+          "type": "generic",
+          "path": "crates/rompatch-gui/Cargo.toml"
+        },
+        {
+          "type": "generic",
+          "path": "crates/rompatch/Cargo.toml"
+        },
         {
           "type": "json",
           "path": "crates/rompatch-gui/ui/package.json",
