@@ -494,8 +494,8 @@ function PatchedCard({
         <div className="font-ui text-[11.5px] font-medium text-text leading-tight line-clamp-2 break-words tracking-[-0.1px]">
           {patch.name}
         </div>
-        <div className="mt-0.5 font-mono text-[9px] uppercase text-text-faint tracking-[1px] truncate">
-          based on {rom.title}
+        <div className="mt-0.5 font-mono text-[9px] uppercase text-text-faint tracking-[1px]">
+          {rom.system} · {patch.outputSize}
         </div>
       </div>
     </button>
