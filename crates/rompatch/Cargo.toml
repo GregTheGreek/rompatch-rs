@@ -1,6 +1,6 @@
 [package]
 name = "rompatch"
-version.workspace = true
+version = "0.3.1"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -11,7 +11,7 @@ name = "rompatch"
 path = "src/main.rs"
 
 [dependencies]
-rompatch-core = { path = "../rompatch-core", version = "0.3.1" } # x-release-please-version
+rompatch-core = { path = "../rompatch-core", version = "0.3.1" }
 lexopt = "0.3"
 
 [lints]
