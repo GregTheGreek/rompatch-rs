@@ -1,12 +1,24 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
-  "release-type": "rust",
+  "release-type": "simple",
   "include-component-in-tag": false,
   "packages": {
     ".": {
       "component": "rompatch",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
+        {
+          "type": "generic",
+          "path": "crates/rompatch-core/Cargo.toml"
+        },
+        {
+          "type": "generic",
+          "path": "crates/rompatch/Cargo.toml"
+        },
+        {
+          "type": "generic",
+          "path": "crates/rompatch-gui/Cargo.toml"
+        },
         {
           "type": "json",
           "path": "crates/rompatch-gui/ui/package.json",
