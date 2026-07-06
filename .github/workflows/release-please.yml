@@ -21,6 +21,28 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      # The simple release strategy bumps the crate Cargo.toml versions via
+      # annotated extra-files but cannot touch Cargo.lock, so refresh the
+      # lockfile on the release branch. release-please force-pushes that
+      # branch on every main push, and this run re-appends the fix each time.
+      - uses: actions/checkout@v4
+        if: ${{ steps.rp.outputs.prs_created == 'true' }}
+        with:
+          ref: ${{ fromJSON(steps.rp.outputs.pr).headBranchName }}
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ steps.rp.outputs.prs_created == 'true' }}
+      - name: Sync Cargo.lock on release branch
+        if: ${{ steps.rp.outputs.prs_created == 'true' }}
+        run: |
+          cargo update --workspace
+          if ! git diff --quiet -- Cargo.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add Cargo.lock
+            git commit -m "chore: sync Cargo.lock with release version"
+            git push
+          fi
+
   # When release-please cuts a release (its PR was merged), build and
   # attach the signed macOS artifacts + updater manifest. release-please
   # tags with the default GITHUB_TOKEN, which cannot trigger the tag-push
