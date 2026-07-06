@@ -112,6 +112,13 @@ pub struct ApplyOptions {
     pub verify_input: Option<HashSpec>,
     pub verify_output: Option<HashSpec>,
     pub format_override: Option<FormatKind>,
+    /// Downgrade every hash check (patch-embedded checksums and the
+    /// `verify_*` specs) from a hard error to a warning collected in
+    /// [`ApplyOutcome::hash_warnings`]. Meant to be set only after the user
+    /// explicitly confirms patching a non-matching ROM; structural checks
+    /// (sizes, offsets, encoding) still fail hard.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub ignore_hash_mismatch: bool,
 }
 
 /// Result of a successful [`run`] call.
@@ -125,6 +132,10 @@ pub struct ApplyOutcome {
     /// `Some(family)` if [`ApplyOptions::fix_checksum`] was set and a
     /// known cartridge family was detected.
     pub fixed_checksum: Option<ChecksumFamily>,
+    /// Human-readable hash mismatches that were bypassed because
+    /// [`ApplyOptions::ignore_hash_mismatch`] was set. Empty when every
+    /// check passed.
+    pub hash_warnings: Vec<String>,
 }
 
 /// Errors returned by [`run`].
@@ -164,6 +175,19 @@ impl fmt::Display for ApplyError {
     }
 }
 
+impl ApplyError {
+    /// True when the failure is a hash/checksum mismatch that
+    /// [`ApplyOptions::ignore_hash_mismatch`] would have bypassed.
+    #[must_use]
+    pub fn is_hash_mismatch(&self) -> bool {
+        match self {
+            Self::HashMismatch { .. } => true,
+            Self::Patch(e) => e.is_hash_mismatch(),
+            _ => false,
+        }
+    }
+}
+
 impl std::error::Error for ApplyError {}
 
 impl From<PatchError> for ApplyError {
@@ -190,8 +214,16 @@ pub fn run(
         (None, rom)
     };
 
+    let mut hash_warnings = Vec::new();
+
     if let Some(spec) = &opts.verify_input {
-        verify(body, spec, HashCheckKind::Input)?;
+        if let Err(e) = verify(body, spec, HashCheckKind::Input) {
+            if opts.ignore_hash_mismatch {
+                hash_warnings.push(e.to_string());
+            } else {
+                return Err(e);
+            }
+        }
     }
 
     let kind = opts
@@ -199,7 +231,13 @@ pub fn run(
         .or_else(|| format::detect(patch))
         .ok_or(ApplyError::UnknownFormat)?;
 
-    let mut output = kind.apply(patch, body)?;
+    let mut output = if opts.ignore_hash_mismatch {
+        let (output, warnings) = kind.apply_lenient(patch, body)?;
+        hash_warnings.extend(warnings.iter().map(ToString::to_string));
+        output
+    } else {
+        kind.apply(patch, body)?
+    };
 
     let fixed_checksum = if opts.fix_checksum {
         checksum_fix::sniff_and_fix(&mut output)
@@ -208,7 +246,13 @@ pub fn run(
     };
 
     if let Some(spec) = &opts.verify_output {
-        verify(&output, spec, HashCheckKind::Output)?;
+        if let Err(e) = verify(&output, spec, HashCheckKind::Output) {
+            if opts.ignore_hash_mismatch {
+                hash_warnings.push(e.to_string());
+            } else {
+                return Err(e);
+            }
+        }
     }
 
     let final_output = if let Some(kind) = stripped_header {
@@ -226,6 +270,7 @@ pub fn run(
         output: final_output,
         stripped_header,
         fixed_checksum,
+        hash_warnings,
     })
 }
 
@@ -404,6 +449,77 @@ mod tests {
             ..ApplyOptions::default()
         };
         run(&rom, &patch, &opts).unwrap();
+    }
+
+    #[test]
+    fn ignore_hash_mismatch_downgrades_verify_input_to_warning() {
+        let rom = vec![0xAB; 1024];
+        let patch = ips_identity_patch();
+        let opts = ApplyOptions {
+            verify_input: Some(HashSpec {
+                algo: HashAlgo::Crc32,
+                expected_hex: "deadbeef".into(),
+            }),
+            ignore_hash_mismatch: true,
+            ..ApplyOptions::default()
+        };
+        let outcome = run(&rom, &patch, &opts).unwrap();
+        assert_eq!(outcome.output, rom);
+        assert_eq!(outcome.hash_warnings.len(), 1);
+        assert!(outcome.hash_warnings[0].contains("input crc32 hash mismatch"));
+    }
+
+    #[test]
+    fn ignore_hash_mismatch_downgrades_verify_output_to_warning() {
+        let rom = vec![0xAB; 1024];
+        let patch = ips_identity_patch();
+        let opts = ApplyOptions {
+            verify_output: Some(HashSpec {
+                algo: HashAlgo::Sha1,
+                expected_hex: "deadbeef".into(),
+            }),
+            ignore_hash_mismatch: true,
+            ..ApplyOptions::default()
+        };
+        let outcome = run(&rom, &patch, &opts).unwrap();
+        assert_eq!(outcome.hash_warnings.len(), 1);
+        assert!(outcome.hash_warnings[0].contains("output sha1 hash mismatch"));
+    }
+
+    #[test]
+    fn hash_warnings_empty_when_checks_pass() {
+        let rom = vec![0xAB; 1024];
+        let patch = ips_identity_patch();
+        let opts = ApplyOptions {
+            ignore_hash_mismatch: true,
+            ..ApplyOptions::default()
+        };
+        let outcome = run(&rom, &patch, &opts).unwrap();
+        assert!(outcome.hash_warnings.is_empty());
+    }
+
+    #[test]
+    fn apply_error_classifies_hash_mismatches() {
+        let hash_err = ApplyError::HashMismatch {
+            kind: HashCheckKind::Input,
+            algo: HashAlgo::Crc32,
+            expected: "0".into(),
+            actual: "1".into(),
+        };
+        assert!(hash_err.is_hash_mismatch());
+        assert!(ApplyError::Patch(PatchError::InputHashMismatch {
+            expected: 0,
+            actual: 1
+        })
+        .is_hash_mismatch());
+        assert!(ApplyError::Patch(PatchError::NoMatchingFile).is_hash_mismatch());
+        assert!(!ApplyError::UnknownFormat.is_hash_mismatch());
+        assert!(!ApplyError::Patch(PatchError::Truncated).is_hash_mismatch());
+        assert!(!ApplyError::Patch(PatchError::InputSizeMismatch {
+            expected: 0,
+            actual: 1
+        })
+        .is_hash_mismatch());
     }
 
     #[test]

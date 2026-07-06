@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from './Button';
 import { cn } from '../lib/cn';
 import { TrashIcon } from '../lib/icons';
@@ -9,6 +10,11 @@ interface ConfirmDialogProps {
   body: string;
   confirmLabel: string;
   busy?: boolean;
+  /** Header + confirm-button icon. Defaults to the delete trash can. */
+  icon?: ReactNode;
+  confirmIcon?: ReactNode;
+  /** Confirm-button label while `busy`. Defaults to "Deleting…". */
+  busyLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -19,6 +25,9 @@ export function ConfirmDialog({
   body,
   confirmLabel,
   busy,
+  icon,
+  confirmIcon,
+  busyLabel,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -60,7 +69,7 @@ export function ConfirmDialog({
               'bg-danger/15 text-danger',
             )}
           >
-            <TrashIcon size={18} />
+            {icon ?? <TrashIcon size={18} />}
           </div>
           <div className="flex-1 min-w-0">
             <div className="font-display italic text-[19px] leading-[1.25] tracking-[-0.3px] text-text">
@@ -78,12 +87,12 @@ export function ConfirmDialog({
           <Button
             variant="primary"
             size="md"
-            leftIcon={<TrashIcon size={14} />}
+            leftIcon={confirmIcon ?? <TrashIcon size={14} />}
             onClick={onConfirm}
             disabled={busy}
             className="bg-danger text-white hover:brightness-110"
           >
-            {busy ? 'Deleting…' : confirmLabel}
+            {busy ? (busyLabel ?? 'Deleting…') : confirmLabel}
           </Button>
         </div>
       </div>

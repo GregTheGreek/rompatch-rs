@@ -27,6 +27,7 @@ input.
 | `--fix-checksum`              | Recompute Game Boy or Mega Drive cartridge checksum after patching              |
 | `--verify-input  <ALGO:HEX>`  | Check input ROM hash before patching                                            |
 | `--verify-output <ALGO:HEX>`  | Check output ROM hash after patching                                            |
+| `--force`                     | Apply even when hash checks fail (embedded patch checksums and `--verify-*`); each mismatch is printed as a warning. Size and structure checks still fail hard |
 
 `<ALGO>` is one of `crc32`, `md5`, `sha1`, `adler32`. `<HEX>` is the expected
 digest as lowercase hex.
@@ -46,6 +47,9 @@ rompatch apply headered.smc hack.ips --strip-header --fix-checksum
 
 # Force a format when autodetect would be ambiguous or wrong
 rompatch apply rom.gba weird.bin --format ips
+
+# Patch a ROM the patch was not made for (hash mismatch becomes a warning)
+rompatch apply rom-rev-b.gba hack.ups --force
 ```
 
 ### `detect` - print the detected format

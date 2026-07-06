@@ -1,5 +1,6 @@
 use crate::bin_file::BinReader;
 use crate::error::{PatchError, Result};
+use crate::format::HashChecks;
 use crate::hash;
 use crate::MAX_PATCH_OUTPUT_SIZE;
 
@@ -7,6 +8,10 @@ const MAGIC: &[u8] = b"UPS1";
 const FOOTER_LEN: usize = 12;
 
 pub fn apply(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
+    apply_with(patch, rom, &mut HashChecks::strict())
+}
+
+pub(crate) fn apply_with(patch: &[u8], rom: &[u8], checks: &mut HashChecks) -> Result<Vec<u8>> {
     if patch.len() < MAGIC.len() + FOOTER_LEN {
         return Err(PatchError::Truncated);
     }
@@ -94,26 +99,26 @@ pub fn apply(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
 
     let input_crc_actual = hash::crc32(rom);
     if input_crc_actual != input_crc_expected {
-        return Err(PatchError::InputHashMismatch {
+        checks.record(PatchError::InputHashMismatch {
             expected: input_crc_expected,
             actual: input_crc_actual,
-        });
+        })?;
     }
 
     let output_crc_actual = hash::crc32(&output);
     if output_crc_actual != output_crc_expected {
-        return Err(PatchError::OutputHashMismatch {
+        checks.record(PatchError::OutputHashMismatch {
             expected: output_crc_expected,
             actual: output_crc_actual,
-        });
+        })?;
     }
 
     let patch_crc_actual = hash::crc32(&patch[..patch.len() - 4]);
     if patch_crc_actual != patch_crc_expected {
-        return Err(PatchError::PatchHashMismatch {
+        checks.record(PatchError::PatchHashMismatch {
             expected: patch_crc_expected,
             actual: patch_crc_actual,
-        });
+        })?;
     }
 
     Ok(output)

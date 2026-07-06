@@ -9,6 +9,7 @@
 
 use crate::bin_file::BinReader;
 use crate::error::{PatchError, Result};
+use crate::format::HashChecks;
 use crate::hash;
 
 const MAGIC: &[u8] = b"PMSR";
@@ -17,6 +18,10 @@ const PAPER_MARIO_USA10_SIZE: usize = 41_943_040;
 const PAPER_MARIO_USA10_CRC32: u32 = 0xa7f5_cd7e;
 
 pub fn apply(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
+    apply_with(patch, rom, &mut HashChecks::strict())
+}
+
+pub(crate) fn apply_with(patch: &[u8], rom: &[u8], checks: &mut HashChecks) -> Result<Vec<u8>> {
     if rom.len() != PAPER_MARIO_USA10_SIZE {
         return Err(PatchError::InputSizeMismatch {
             expected: PAPER_MARIO_USA10_SIZE as u64,
@@ -25,10 +30,10 @@ pub fn apply(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
     }
     let rom_crc = hash::crc32(rom);
     if rom_crc != PAPER_MARIO_USA10_CRC32 {
-        return Err(PatchError::InputHashMismatch {
+        checks.record(PatchError::InputHashMismatch {
             expected: PAPER_MARIO_USA10_CRC32,
             actual: rom_crc,
-        });
+        })?;
     }
     apply_records(patch, rom)
 }

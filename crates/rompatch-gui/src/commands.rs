@@ -69,6 +69,8 @@ pub struct ApplyReport {
     pub out_size: u64,
     pub stripped_header: Option<HeaderKind>,
     pub fixed_checksum: Option<rompatch_core::ChecksumFamily>,
+    /// Hash mismatches bypassed via `ApplyOptions::ignore_hash_mismatch`.
+    pub hash_warnings: Vec<String>,
 }
 
 /// Read ROM + patch, run the apply pipeline, write the output to disk,
@@ -92,6 +94,7 @@ pub fn apply_patch(
         out_path,
         stripped_header: outcome.stripped_header,
         fixed_checksum: outcome.fixed_checksum,
+        hash_warnings: outcome.hash_warnings,
     })
 }
 

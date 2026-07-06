@@ -10,3 +10,14 @@ export function formatIpcError(err: unknown): string {
   }
   return String(err);
 }
+
+// True when the rejection is a hash/checksum mismatch the user may override
+// by retrying with `ignore_hash_mismatch` (see IpcError in types.ts).
+export function isHashMismatchError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'hash_mismatch' in err &&
+    (err as { hash_mismatch: unknown }).hash_mismatch === true
+  );
+}

@@ -27,6 +27,7 @@
 
 use crate::bin_file::BinReader;
 use crate::error::{PatchError, Result};
+use crate::format::HashChecks;
 use crate::MAX_PATCH_OUTPUT_SIZE;
 
 const MAGIC_GBA: &[u8] = b"APS1";
@@ -117,6 +118,10 @@ pub fn apply_gba(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
 }
 
 pub fn apply_n64(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
+    apply_n64_with(patch, rom, &mut HashChecks::strict())
+}
+
+pub(crate) fn apply_n64_with(patch: &[u8], rom: &[u8], checks: &mut HashChecks) -> Result<Vec<u8>> {
     let mut r = BinReader::new(patch);
     if r.read_bytes(MAGIC_N64.len())? != MAGIC_N64 {
         return Err(PatchError::InvalidMagic);
@@ -139,16 +144,16 @@ pub fn apply_n64(patch: &[u8], rom: &[u8]) -> Result<Vec<u8>> {
             });
         }
         if &rom[0x3C..0x3F] != cart_id.as_slice() {
-            return Err(PatchError::InputHashMismatch {
+            checks.record(PatchError::InputHashMismatch {
                 expected: u32::from_be_bytes([0, cart_id[0], cart_id[1], cart_id[2]]),
                 actual: u32::from_be_bytes([0, rom[0x3C], rom[0x3D], rom[0x3E]]),
-            });
+            })?;
         }
         if &rom[0x10..0x18] != crc.as_slice() {
-            return Err(PatchError::InputHashMismatch {
+            checks.record(PatchError::InputHashMismatch {
                 expected: u32::from_be_bytes([crc[0], crc[1], crc[2], crc[3]]),
                 actual: u32::from_be_bytes([rom[0x10], rom[0x11], rom[0x12], rom[0x13]]),
-            });
+            })?;
         }
     } else if header_type != N64_HEADER_TYPE_SIMPLE {
         return Err(PatchError::InvalidEncoding);

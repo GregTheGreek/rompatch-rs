@@ -1,4 +1,4 @@
-use rompatch_core::{format::rup, hash};
+use rompatch_core::{format::rup, hash, FormatKind, PatchError};
 
 fn write_rup_vlv(out: &mut Vec<u8>, value: u64) {
     let mut bytes = Vec::new();
@@ -73,6 +73,39 @@ fn rup_rejects_no_matching_file() {
     let target = vec![0u8; 4];
     let patch = build_rup_single(&real_rom, &target, &[]);
     assert!(rup::apply(&patch, &other_rom).is_err());
+}
+
+#[test]
+fn rup_lenient_falls_back_to_first_file_scope() {
+    // The wrong ROM matches no file scope's source MD5. Lenient apply
+    // patches against the first scope anyway, warning about the input MD5
+    // and the (now wrong) output MD5.
+    let real_rom = vec![0x10, 0x20, 0x30, 0x40];
+    let mut target = real_rom.clone();
+    target[1] = 0xAA;
+    let xor = vec![0x20 ^ 0xAA];
+    let patch = build_rup_single(&real_rom, &target, &[(1, xor)]);
+
+    let wrong_rom = vec![0x11, 0x21, 0x31, 0x41];
+    let (output, warnings) = FormatKind::Rup.apply_lenient(&patch, &wrong_rom).unwrap();
+    assert_eq!(output, vec![0x11, 0x21 ^ (0x20 ^ 0xAA), 0x31, 0x41]);
+    assert!(warnings
+        .iter()
+        .any(|w| matches!(w, PatchError::InputMd5Mismatch { .. })));
+    assert!(warnings
+        .iter()
+        .any(|w| matches!(w, PatchError::OutputMd5Mismatch { .. })));
+}
+
+#[test]
+fn rup_lenient_matching_rom_yields_no_warnings() {
+    let rom = vec![0x10, 0x20, 0x30, 0x40];
+    let mut target = rom.clone();
+    target[1] = 0xAA;
+    let patch = build_rup_single(&rom, &target, &[(1, vec![0x20 ^ 0xAA])]);
+    let (output, warnings) = FormatKind::Rup.apply_lenient(&patch, &rom).unwrap();
+    assert_eq!(output, target);
+    assert!(warnings.is_empty());
 }
 
 #[test]

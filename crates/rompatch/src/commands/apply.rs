@@ -15,6 +15,7 @@ pub struct Args<'a> {
     pub verify_input: Option<String>,
     pub verify_output: Option<String>,
     pub format_override: Option<String>,
+    pub force: bool,
 }
 
 pub fn run(args: Args<'_>) -> Result<(), CommandError> {
@@ -42,10 +43,14 @@ pub fn run(args: Args<'_>) -> Result<(), CommandError> {
             .map(HashSpec::parse)
             .transpose()?,
         format_override,
+        ignore_hash_mismatch: args.force,
     };
 
     let outcome = apply::run(&rom, &patch, &opts)?;
 
+    for warning in &outcome.hash_warnings {
+        eprintln!("warning: {warning} (ignored via --force)");
+    }
     if let Some(kind) = outcome.stripped_header {
         eprintln!("stripped {} header", kind.name());
     }

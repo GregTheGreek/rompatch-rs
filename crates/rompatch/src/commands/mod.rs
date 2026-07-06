@@ -18,6 +18,7 @@ pub fn dispatch(cmd: Command) -> Result<(), CommandError> {
             verify_input,
             verify_output,
             format_override,
+            force,
         } => apply::run(apply::Args {
             rom_path: &rom,
             patch_path: &patch,
@@ -27,6 +28,7 @@ pub fn dispatch(cmd: Command) -> Result<(), CommandError> {
             verify_input,
             verify_output,
             format_override,
+            force,
         }),
         Command::Detect { patch } => detect::run(&patch),
         Command::Info { patch } => info::run(&patch),
@@ -57,6 +59,10 @@ impl fmt::Display for CommandError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(e) => write!(f, "I/O error: {e}"),
+            Self::Apply(e) if e.is_hash_mismatch() => write!(
+                f,
+                "{e}\nhint: pass --force to apply anyway (the result may not work)"
+            ),
             Self::Apply(e) => write!(f, "{e}"),
             Self::Patch(e) => write!(f, "{e}"),
             Self::UnknownFormat => f.write_str("unknown patch format (no recognized magic bytes)"),
